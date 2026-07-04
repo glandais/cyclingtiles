@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>CyclingTiles — Outdoors</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="lib/maplibre-gl.css">
+  <style>
+    html, body { margin: 0; height: 100%; }
+    #map { position: absolute; inset: 0; }
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<script src="lib/maplibre-gl.js"></script>
+<script src="lib/maplibre-contour.js"></script>
+<script>
+  // Tile server (go-pmtiles serve) and static asset origins.
+  const params = new URLSearchParams(location.search);
+  const TILE_ORIGIN = params.get('tiles') || `http://${location.hostname}:8081`;
+  const ASSET_ORIGIN = location.origin + location.pathname.replace(/viewer\/.*$/, '').replace(/\/$/, '');
+
+  // Client-side contours from the terrarium DEM (Mapterhorn).
+  const demSource = new mlcontour.DemSource({
+    url: `${TILE_ORIGIN}/terrain/{z}/{x}/{y}.webp`,
+    encoding: 'terrarium',
+    maxzoom: 12,
+    worker: true
+  });
+  demSource.setupMaplibre(maplibregl);
+
+  // Contour intervals [minor, major] per zoom — gentle, Nantes is flat.
+  const contourTiles = demSource.contourProtocolUrl({
+    multiplier: 1,
+    thresholds: {
+      11: [50, 250],
+      12: [20, 100],
+      13: [10, 50],
+      14: [10, 50],
+      15: [5, 25]
+    },
+    elevationKey: 'ele',
+    levelKey: 'level',
+    contourLayer: 'contours'
+  });
+
+  fetch('../style/style.json')
+    .then(r => r.text())
+    .then(txt => {
+      const style = JSON.parse(txt
+        .replaceAll('__TILE_ORIGIN__', TILE_ORIGIN)
+        .replaceAll('__ASSET_ORIGIN__', ASSET_ORIGIN));
+      style.sources.contours.tiles = [contourTiles];
+      // Route the raster-dem source through maplibre-contour's shared protocol
+      // so hillshade and contours reuse the same decoded DEM tiles (also avoids
+      // a "dem dimension mismatch" conflict between the two consumers).
+      style.sources.terrain.tiles = [demSource.sharedDemProtocolUrl];
+
+      const map = new maplibregl.Map({
+        container: 'map',
+        style,
+        center: [-1.553, 47.218], // Nantes
+        zoom: 11,
+        hash: true,
+        attributionControl: { compact: false }
+      });
+      map.addControl(new maplibregl.NavigationControl(), 'top-right');
+      map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }));
+      map.addControl(new maplibregl.TerrainControl({
+        source: 'terrain',
+        exaggeration: 1.3
+      }), 'top-right');
+      window.map = map;
+    });
+</script>
+</body>
+</html>
