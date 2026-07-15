@@ -507,13 +507,13 @@ function way_function()
 		elseif z10RoadValues[h]      then minzoom = 10
 		elseif z11RoadValues[h]      then minzoom = 11
 		elseif z12MinorRoadValues[h] then
-			minzoom = 12
+			minzoom = 11
 			subclass = h
 			h = "minor"
-		elseif z12OtherRoadValues[h] then minzoom = 12
-		elseif z13RoadValues[h]      then minzoom = 13
+		elseif z12OtherRoadValues[h] then minzoom = 11
+		elseif z13RoadValues[h]      then minzoom = 11
 		elseif pathValues[h]         then
-			minzoom = 14
+			minzoom = 11
 			subclass = h
 			h = "path"
 		end
